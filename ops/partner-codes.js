@@ -1,14 +1,19 @@
-// node ops/partner-codes.js RAZVAN20 LEON20 ...  adds partner promo codes in Stripe.
+// node ops/partner-codes.js CODE1 CODE2 ...  adds partner promo codes in Stripe.
 // Each code is added to the coupon named "Partner 20% off 3 months" (PARTNER_COUPON_NAME, or
 // PARTNER_COUPON_ID, overrides it). A code that already exists on that coupon is skipped, so the
 // same command can be run again safely. With no codes it lists the codes the coupon already has.
-// Uses STRIPE_SECRET_KEY from .env (test or live, whichever is set), so run it where that key is:
-// on the server for live codes. A CLI script, so it logs with console.
+// Reads its key from ops/.env (git-ignored; copy ops/.env.example), and only then from the app's
+// .env, so it runs on any machine with the repo checked out, not just the server. Best with a
+// restricted key that can only touch coupons and promotion codes. Standalone on purpose: it
+// imports nothing from the app. A CLI script, so it logs with console.
 import dotenv from 'dotenv';
-dotenv.config();
+import { fileURLToPath } from 'node:url';
 
-const { getStripe, billingConfigured } = await import('../lib/billing.js');
+// dotenv never overwrites a value already set, so ops/.env wins over the app's .env.
+dotenv.config({ path: fileURLToPath(new URL('.env', import.meta.url)) });
+dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
 
+const KEY = (process.env.STRIPE_SECRET_KEY || '').trim();
 const COUPON_NAME = process.env.PARTNER_COUPON_NAME || 'Partner 20% off 3 months';
 const CODE_PATTERN = /^[A-Za-z0-9]{3,30}$/;
 
@@ -29,12 +34,13 @@ async function existingCodes(stripe, couponId) {
 }
 
 async function main() {
-  if (!billingConfigured()) {
-    console.error('STRIPE_SECRET_KEY is not set in .env, so there is no Stripe account to add codes to.');
+  if (!KEY || KEY.includes('change-me')) {
+    console.error('No STRIPE_SECRET_KEY: put one in ops/.env (see ops/.env.example).');
     process.exit(1);
   }
-  const stripe = await getStripe();
-  const mode = process.env.STRIPE_SECRET_KEY.startsWith('sk_live') || process.env.STRIPE_SECRET_KEY.startsWith('rk_live') ? 'LIVE' : 'TEST';
+  const { default: Stripe } = await import('stripe');
+  const stripe = new Stripe(KEY);
+  const mode = /^(sk|rk)_live_/.test(KEY) ? 'LIVE' : 'TEST';
 
   const coupon = await findCoupon(stripe);
   if (!coupon) {

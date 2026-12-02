@@ -5,3 +5,4 @@ node_modules/
 public/vendor/
 public/uploads/
 backups/
+ops/.env
