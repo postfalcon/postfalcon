@@ -12,7 +12,8 @@
     "postinstall": "node scripts/copy-vendor.js",
     "mcp": "node mcp/server.js",
     "stripe:setup": "node scripts/stripe-setup.js",
-    "backup": "node scripts/backup.js"
+    "backup": "node scripts/backup.js",
+    "partner-codes": "node scripts/partner-codes.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
