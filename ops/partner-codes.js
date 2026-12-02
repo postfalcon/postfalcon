@@ -1,4 +1,4 @@
-// npm run partner-codes -- RAZVAN20 LEON20 ...  adds partner promo codes in Stripe.
+// node ops/partner-codes.js RAZVAN20 LEON20 ...  adds partner promo codes in Stripe.
 // Each code is added to the coupon named "Partner 20% off 3 months" (PARTNER_COUPON_NAME, or
 // PARTNER_COUPON_ID, overrides it). A code that already exists on that coupon is skipped, so the
 // same command can be run again safely. With no codes it lists the codes the coupon already has.
