@@ -6,3 +6,4 @@ public/vendor/
 public/uploads/
 backups/
 ops/.env
+ops/batches/

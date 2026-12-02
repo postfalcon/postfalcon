@@ -11,3 +11,19 @@ of the Docker image. Self-hosters can ignore this folder.
 Setup on any machine with the repo checked out and `npm install` done: copy `ops/.env.example` to
 `ops/.env` (git-ignored) and put in a Stripe key. A restricted key limited to coupons and promotion
 codes is best. Without `ops/.env` the script falls back to the app's own `.env`.
+
+- `gmail-batch.js`: sends a batch of one-to-one emails (partner outreach) from your own Gmail, with
+  an editing stop: `draft <batch.json>` puts them in Gmail Drafts, you edit or delete them there,
+  `send <batch.json>` sends what's left as it is now. `status` shows where each one is. Batch files
+  live in `ops/batches/` (git-ignored; format in the script's header comment).
+
+  One-time setup (about 15 minutes):
+  1. console.cloud.google.com: create a NEW project (not the Postfalcon one: its Google
+     verification covers YouTube and sign-in, and a Gmail scope would pull it into a much stricter
+     review). APIs & Services -> Library -> Gmail API -> Enable.
+  2. OAuth consent screen (Google Auth Platform): External, app name e.g. "Nate ops", your email as
+     support + developer contact. Data access: add `.../auth/gmail.compose`. Audience: Publish app
+     (In production). In "Testing" Google expires the sign-in every 7 days; in production you just
+     click through a one-time "Google hasn't verified this app" warning.
+  3. Clients -> Create client -> Desktop app. Put its client id and secret in `ops/.env`.
+  4. `node ops/gmail-batch.js auth` and follow the prompts.
