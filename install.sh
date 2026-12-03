@@ -165,3 +165,6 @@ say "  Files and settings:  $DIR (.env holds the settings, and the passwords it 
 say "  Update later:        cd $DIR && $DOCKER compose pull && $DOCKER compose up -d"
 say "  Logs:                cd $DIR && $DOCKER compose logs -f app"
 say "  Next steps:          https://github.com/postfalcon/postfalcon#after-installing"
+say ""
+say "  Postfalcon is free and open source. If it's useful, a star helps others find it:"
+say "  https://github.com/postfalcon/postfalcon"
