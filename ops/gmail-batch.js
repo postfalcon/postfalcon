@@ -7,6 +7,8 @@
 //   status <batch.json>     list the batch's drafts: still waiting, deleted, or sent
 //   send   <batch.json>     send the batch's drafts as they are now (edits included); a draft you
 //                           deleted in Gmail is skipped. Asks first; --yes skips the question.
+//                           Waits a random 2-5 minutes between emails (--gap=MIN,MAX in minutes
+//                           to change it), so they read as sent by hand; leave the terminal open.
 //
 // A batch file (ops/batches/, git-ignored) is { "batch": "2026-12-03", "emails": [ { "name",
 // "to", "subject", "body" } ] }. What has been drafted and sent is kept next to it in
@@ -29,7 +31,7 @@ dotenv.config({ path: ENV_FILE });
 const SCOPE = 'https://www.googleapis.com/auth/gmail.compose';
 const REDIRECT_URI = 'http://127.0.0.1:8765';
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
-const PAUSE_MS = 8000; // between sends, so ten emails don't leave in the same second
+const DEFAULT_GAP_MINUTES = [2, 5]; // random wait between sends
 
 function fail(message) {
   console.error(message);
@@ -233,7 +235,11 @@ async function status(file) {
   }
 }
 
-async function send(file, yes) {
+function gapMs([min, max]) {
+  return Math.round((min + Math.random() * (max - min)) * 60_000);
+}
+
+async function send(file, yes, gap) {
   const { state, save, name } = loadBatch(file);
   const queue = [];
   for (const d of state.drafts.filter((x) => !x.sentAt)) {
@@ -263,7 +269,11 @@ async function send(file, yes) {
     } catch (err) {
       console.error(`  FAILED: ${now.to}: ${err.message} (left as a draft; run send again to retry)`);
     }
-    if (i < queue.length - 1) await new Promise((r) => setTimeout(r, PAUSE_MS));
+    if (i < queue.length - 1) {
+      const wait = gapMs(gap);
+      console.log(`    next in ${Math.round(wait / 6000) / 10} min`);
+      await new Promise((r) => setTimeout(r, wait));
+    }
   }
   console.log(`\n${sent} of ${queue.length} sent. They're in Gmail's Sent folder.`);
 }
@@ -272,5 +282,9 @@ const [command, file, ...flags] = process.argv.slice(2);
 if (command === 'auth') await auth();
 else if (command === 'draft') await draft(file);
 else if (command === 'status') await status(file);
-else if (command === 'send') await send(file, flags.includes('--yes'));
-else fail('Usage: node ops/gmail-batch.js auth | draft <batch.json> | status <batch.json> | send <batch.json> [--yes]');
+else if (command === 'send') {
+  const gapFlag = flags.find((f) => f.startsWith('--gap='));
+  const gap = gapFlag ? gapFlag.slice(6).split(',').map(Number) : DEFAULT_GAP_MINUTES;
+  if (gap.length !== 2 || gap.some((n) => !(n >= 0)) || gap[0] > gap[1]) fail('--gap takes MIN,MAX in minutes, e.g. --gap=2,5');
+  await send(file, flags.includes('--yes'), gap);
+} else fail('Usage: node ops/gmail-batch.js auth | draft <batch.json> | status <batch.json> | send <batch.json> [--yes] [--gap=MIN,MAX]');
