@@ -27,3 +27,8 @@ codes is best. Without `ops/.env` the script falls back to the app's own `.env`.
      click through a one-time "Google hasn't verified this app" warning.
   3. Clients -> Create client -> Desktop app. Put its client id and secret in `ops/.env`.
   4. `node ops/gmail-batch.js auth` and follow the prompts.
+
+- `stargazers.js`: `node ops/stargazers.js` lists who starred or forked the repo with their public
+  profile details (name, company, website, X, followers, bio), biggest following first, and writes a
+  CSV to `ops/batches/`. No email addresses: GitHub's terms forbid using its data for unsolicited
+  email. Needs `GITHUB_TOKEN` in `ops/.env` (a fine-grained token with no permissions is enough).
