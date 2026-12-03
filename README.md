@@ -14,8 +14,8 @@ If Postfalcon is useful to you, a ⭐ on GitHub helps it get listed in directori
   YouTube title and visibility, Pinterest board)
 - **Recurring posts**: daily, weekly or monthly
 - **Analytics**: views, likes, comments and shares pulled back from the platforms that report them
-- **REST API** and an **MCP server**, so scripts and AI agents (Claude Code, Claude Desktop, Cursor, …)
-  can plan and publish posts
+- **REST API**, an **MCP server** and an **agent skill**, so scripts and AI agents (Claude Code,
+  Claude Desktop, Cursor, OpenClaw, …) can plan and publish posts
 - **Outbound webhooks** when a post publishes or fails
 - **Admin pages** for everything an operator needs: who can sign up, invite links, admin
   rights, which platforms are offered, setup checks, backups and logs. No SQL needed.
@@ -284,6 +284,11 @@ New accounts then get a 7-day trial and pick a plan through Stripe Checkout.
     listed (and can be disconnected) under **Settings → API access**.
   - Local clients (Claude Desktop, Cursor's `command` setting): run `npm run mcp` with
     `POSTFALCON_BASE_URL` and `POSTFALCON_API_TOKEN` set.
+- Agent skill (`skills/postfalcon/SKILL.md`), for agents that use skills rather than MCP
+  (OpenClaw, Claude Code, Codex and others) — unlike the MCP tools it can attach images and video:
+  - `npx skills add postfalcon/postfalcon`, or `openclaw skills install postfalcon`, or copy the
+    folder into your agent's skills directory (Claude Code: `~/.claude/skills/postfalcon/`).
+  - Set `POSTFALCON_API_TOKEN`, and `POSTFALCON_BASE_URL` if you self-host.
 
 ---
 
