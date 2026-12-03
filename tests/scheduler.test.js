@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pool } from '../db/pool.js';
-import { processDuePosts, refreshPostMetrics, refreshStoredPlatformData } from '../scheduler.js';
+import { processDuePosts, refreshPostMetrics, refreshStoredPlatformData, tickDuePosts } from '../scheduler.js';
 import { uploadDir } from '../middleware/upload.js';
 
 function jsonResponse(body, status = 200) {
@@ -561,6 +561,122 @@ describe('scheduler', () => {
     const { rows } = await pool.query('SELECT * FROM posts WHERE id = $1', [postId]);
     expect(rows[0].status).toBe('posted');
     expect(rows[0].platform_post_id).toBe('ig-carousel-post-1');
+  });
+
+  it('posts a single Instagram video as a Reel (media_type REELS), without alt text', async () => {
+    const userId = await createUser('ig-reel@example.com');
+    const accountRes = await pool.query(
+      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
+       VALUES ($1, 'instagram', '@handle', 'ig-reel', 'ig-token') RETURNING id`,
+      [userId]
+    );
+    const postId = await createScheduledPost(userId, accountRes.rows[0].id, 'a reel');
+    await createPostMedia(postId, { url: 'http://example.test/uploads/clip.mp4', mediaType: 'video', altText: 'ignored' });
+
+    let created;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options) => {
+        const u = String(url);
+        if (u === 'https://graph.facebook.com/v19.0/ig-reel/media') {
+          created = JSON.parse(options.body);
+          return jsonResponse({ id: 'reel-container' });
+        }
+        if (u.startsWith('https://graph.facebook.com/v19.0/reel-container?')) return jsonResponse({ status_code: 'FINISHED' });
+        if (u === 'https://graph.facebook.com/v19.0/ig-reel/media_publish') return jsonResponse({ id: 'ig-reel-post' });
+        throw new Error(`unexpected fetch: ${u}`);
+      })
+    );
+
+    await processDuePosts();
+
+    expect(created).toMatchObject({ media_type: 'REELS', video_url: 'http://example.test/uploads/clip.mp4', caption: 'a reel' });
+    expect(created).not.toHaveProperty('image_url');
+    expect(created).not.toHaveProperty('alt_text');
+    const { rows } = await pool.query('SELECT * FROM posts WHERE id = $1', [postId]);
+    expect(rows[0].status).toBe('posted');
+    expect(rows[0].platform_post_id).toBe('ig-reel-post');
+  });
+
+  it('marks a video inside an Instagram carousel as media_type VIDEO', async () => {
+    const userId = await createUser('ig-mixed@example.com');
+    const accountRes = await pool.query(
+      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
+       VALUES ($1, 'instagram', '@handle', 'ig-mixed', 'ig-token') RETURNING id`,
+      [userId]
+    );
+    const postId = await createScheduledPost(userId, accountRes.rows[0].id, 'photo and clip');
+    await createPostMedia(postId, { url: 'http://example.test/uploads/one.jpg', position: 0 });
+    await createPostMedia(postId, { url: 'http://example.test/uploads/clip.mp4', mediaType: 'video', position: 1 });
+
+    const children = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options) => {
+        const u = String(url);
+        if (u === 'https://graph.facebook.com/v19.0/ig-mixed/media') {
+          const body = JSON.parse(options.body);
+          if (body.media_type === 'CAROUSEL') return jsonResponse({ id: 'mixed-carousel' });
+          children.push(body);
+          return jsonResponse({ id: `mixed-child-${children.length}` });
+        }
+        if (/^https:\/\/graph\.facebook\.com\/v19\.0\/mixed-[\w-]+\?/.test(u)) return jsonResponse({ status_code: 'FINISHED' });
+        if (u === 'https://graph.facebook.com/v19.0/ig-mixed/media_publish') return jsonResponse({ id: 'ig-mixed-post' });
+        throw new Error(`unexpected fetch: ${u}`);
+      })
+    );
+
+    await processDuePosts();
+
+    expect(children[0]).toMatchObject({ image_url: 'http://example.test/uploads/one.jpg', is_carousel_item: true });
+    expect(children[0]).not.toHaveProperty('media_type');
+    expect(children[1]).toMatchObject({ media_type: 'VIDEO', video_url: 'http://example.test/uploads/clip.mp4', is_carousel_item: true });
+    const { rows } = await pool.query('SELECT status FROM posts WHERE id = $1', [postId]);
+    expect(rows[0].status).toBe('posted');
+  });
+
+  it('never runs two publishing passes at once, so a slow upload cannot publish a post twice', async () => {
+    const userId = await createUser('ig-overlap@example.com');
+    const accountRes = await pool.query(
+      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
+       VALUES ($1, 'instagram', '@handle', 'ig-overlap', 'ig-token') RETURNING id`,
+      [userId]
+    );
+    const postId = await createScheduledPost(userId, accountRes.rows[0].id, 'slow one');
+    await createPostMedia(postId, { url: 'http://example.test/uploads/slow.mp4', mediaType: 'video' });
+
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    let reachedInstagram;
+    const reached = new Promise((resolve) => (reachedInstagram = resolve));
+    let publishCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const u = String(url);
+        if (u === 'https://graph.facebook.com/v19.0/ig-overlap/media') {
+          reachedInstagram();
+          await held;
+          return jsonResponse({ id: 'slow-container' });
+        }
+        if (u.startsWith('https://graph.facebook.com/v19.0/slow-container?')) return jsonResponse({ status_code: 'FINISHED' });
+        if (u === 'https://graph.facebook.com/v19.0/ig-overlap/media_publish') {
+          publishCalls += 1;
+          return jsonResponse({ id: 'ig-slow-post' });
+        }
+        throw new Error(`unexpected fetch: ${u}`);
+      })
+    );
+
+    const first = tickDuePosts();
+    await reached;
+    expect(await tickDuePosts()).toBe('busy');
+    release();
+    expect(await first).toBe('ran');
+
+    expect(publishCalls).toBe(1);
+    const { rows } = await pool.query('SELECT status FROM posts WHERE id = $1', [postId]);
+    expect(rows[0].status).toBe('posted');
   });
 
   it('posts a due text-only Telegram post', async () => {

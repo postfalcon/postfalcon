@@ -68,7 +68,9 @@ server.
 app.js              Express app: helmet/CSP, sessions, CSRF, passport, route mounting, error handlers
 index.js            Entry point: starts the HTTP server + the cron scheduler
 scheduler.js         node-cron jobs: per-minute "publish due posts", daily 3am media cleanup, and a
-                     post-metrics refresh every 3 hours. sendPost() dispatches to a per-platform
+                     post-metrics refresh every 3 hours. The per-minute tick (tickDuePosts) never
+                     overlaps a run still in progress — a slow video upload would otherwise let the
+                     next tick publish the same queued posts twice. sendPost() dispatches to a per-platform
                      adapter via lib/platforms.js; refreshPostMetrics() does the same for any adapter
                      that exports fetchMetrics().
 lib/platforms.js     The platform registry — the ONE place a social platform is defined (label,

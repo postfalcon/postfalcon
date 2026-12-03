@@ -284,15 +284,38 @@ export async function refreshStoredPlatformData() {
   return { checked: accounts.length, revoked };
 }
 
+// The per-minute cron tick. Never lets two publishing runs overlap: a run can outlast a minute
+// (an Instagram Reel or TikTok video can take minutes to process), and processDuePosts() picks
+// up every 'scheduled' due post, including ones an earlier, still-running run has selected but
+// not reached yet, so an overlapping run would publish those twice. A tick that finds a run in
+// progress skips; it still counts as a heartbeat while that run is under BUSY_HEARTBEAT_MS old,
+// so a long video upload doesn't make /health report "stalled", but a run that hangs does.
+const BUSY_HEARTBEAT_MS = 10 * 60000;
+let duePostsRunStartedAt = null;
+
+export async function tickDuePosts() {
+  if (duePostsRunStartedAt) {
+    if (Date.now() - duePostsRunStartedAt < BUSY_HEARTBEAT_MS) markSchedulerTick();
+    return 'busy';
+  }
+  duePostsRunStartedAt = Date.now();
+  try {
+    await processDuePosts();
+    markSchedulerTick();
+    return 'ran';
+  } catch (err) {
+    markSchedulerTick(err);
+    logger.error({ err }, 'scheduler error');
+    return 'error';
+  } finally {
+    duePostsRunStartedAt = null;
+  }
+}
+
 export function startScheduler() {
   markSchedulerStarted();
   cron.schedule('* * * * *', () => {
-    processDuePosts()
-      .then(() => markSchedulerTick())
-      .catch((err) => {
-        markSchedulerTick(err);
-        logger.error({ err }, 'scheduler error');
-      });
+    tickDuePosts();
   });
 
   cron.schedule('0 3 * * *', () => {
