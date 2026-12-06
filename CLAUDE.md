@@ -32,7 +32,9 @@ server.
   (`ecosystem.config.cjs`) with **`instances: 1`** — `scheduler.js`'s node-cron jobs run in-process, so a second
   instance would double-publish due posts and double-run media cleanup. Don't change that without moving the
   scheduler out of the app process first. `scripts/deploy.sh` is the deploy sequence (pull, install, migrate,
-  pm2 reload) — run it manually on the VPS; nothing deploys automatically, and no deploy CI should be added unless asked. The one
+  pm2 reload) — run it manually on the VPS **as the `postfalcon` user, never root**: always give
+  deploy/pm2 instructions as `su - postfalcon` first (pm2 is per user; as root the script would start a
+  second app copy with its own scheduler, so it now refuses to run as root); nothing deploys automatically, and no deploy CI should be added unless asked. The one
   workflow, `.github/workflows/docker-image.yml` (added at the user's request 2026-10-27), only builds and publishes
   the Docker image to ghcr.io/postfalcon/postfalcon (amd64 + arm64, each built natively on its own runner then merged — not QEMU,
   where `npm ci` hung for hours; the free arm64 runner needs the repo public — `latest` + `sha-<commit>`, APP_COMMIT build arg) on
