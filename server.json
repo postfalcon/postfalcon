@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "co.postfalcon/postfalcon",
+  "title": "Postfalcon",
+  "description": "Schedule and publish social media posts to 10 networks, and read post analytics.",
+  "websiteUrl": "https://postfalcon.co",
+  "repository": {
+    "url": "https://github.com/postfalcon/postfalcon",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://postfalcon.co/mcp"
+    }
+  ]
+}

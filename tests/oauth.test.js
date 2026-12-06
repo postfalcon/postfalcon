@@ -83,6 +83,23 @@ describe('oauth discovery', () => {
     expect(as.body.registration_endpoint).toMatch(/\/oauth\/register$/);
     expect(as.headers['access-control-allow-origin']).toBe('*');
   });
+
+  it('serves the ChatGPT directory domain challenge only when one is set', async () => {
+    const before = process.env.OPENAI_APPS_CHALLENGE;
+    try {
+      delete process.env.OPENAI_APPS_CHALLENGE;
+      expect((await request(app).get('/.well-known/openai-apps-challenge')).status).toBe(404);
+
+      process.env.OPENAI_APPS_CHALLENGE = 'tok_abc123';
+      const res = await request(app).get('/.well-known/openai-apps-challenge');
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toMatch(/^text\/plain/);
+      expect(res.text).toBe('tok_abc123');
+    } finally {
+      if (before === undefined) delete process.env.OPENAI_APPS_CHALLENGE;
+      else process.env.OPENAI_APPS_CHALLENGE = before;
+    }
+  });
 });
 
 describe('oauth registration', () => {

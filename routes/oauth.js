@@ -9,6 +9,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
 import { logProductEvent } from '../lib/activityLog.js';
+import { isConfigured } from '../lib/config.js';
 
 // OAuth 2.1 authorization server for the remote MCP endpoint (/mcp), so connector-style
 // clients — Claude.ai/Desktop/mobile custom connectors, ChatGPT, and anything else following
@@ -205,6 +206,14 @@ function protectedResourceMetadata(req, res) {
 }
 router.get('/.well-known/oauth-protected-resource', openCors, protectedResourceMetadata);
 router.get('/.well-known/oauth-protected-resource/mcp', openCors, protectedResourceMetadata);
+
+// ChatGPT's app directory proves domain ownership by fetching this exact token as plain text.
+// Set OPENAI_APPS_CHALLENGE only while submitting; unset, it's a 404 like any unknown path.
+router.get('/.well-known/openai-apps-challenge', (req, res) => {
+  const token = (process.env.OPENAI_APPS_CHALLENGE || '').trim();
+  if (!isConfigured(token)) return res.status(404).type('text/plain').send('Not found');
+  res.type('text/plain').send(token);
+});
 
 router.get('/.well-known/oauth-authorization-server', openCors, (req, res) => {
   const base = issuer();

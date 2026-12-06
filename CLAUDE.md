@@ -249,7 +249,9 @@ routes/oauth.js      OAuth 2.1 authorization server for /mcp (migration 033): /.
                      "revoke API token" also drops them. Own CORS (origin '*', like /api/v1); not
                      mounted under /api since it isn't versioned REST and doesn't need
                      csrfProtection (Bearer-only, same reasoning as everything else under
-                     /api/v1).
+                     /api/v1). Also serves /.well-known/openai-apps-challenge (ChatGPT directory
+                     domain check) from OPENAI_APPS_CHALLENGE, 404 when unset. server.json (repo
+                     root) is the official MCP Registry entry, co.postfalcon/postfalcon (DNS auth).
 tests/               vitest + supertest, one file per resource, run against a real Postgres test DB
 ```
 
