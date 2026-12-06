@@ -1,5 +1,7 @@
 # Postfalcon app image. docker-compose.yml runs it next to Postgres and Caddy; see README.md.
-FROM node:22-alpine
+# Alpine pinned: each Alpine release ships only three Postgres majors, and 3.25 (which
+# node:22-alpine moved to in Dec 2026) dropped postgresql16-client, breaking the build.
+FROM node:22-alpine3.24
 
 # pg_dump for the nightly backups (lib/backup.js); must match the Postgres major version in
 # docker-compose.yml (16).
