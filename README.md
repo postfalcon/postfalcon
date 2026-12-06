@@ -289,6 +289,13 @@ New accounts then get a 7-day trial and pick a plan through Stripe Checkout.
   - `npx skills add postfalcon/postfalcon`, or `openclaw skills install postfalcon`, or copy the
     folder into your agent's skills directory (Claude Code: `~/.claude/skills/postfalcon/`).
   - Set `POSTFALCON_API_TOKEN`, and `POSTFALCON_BASE_URL` if you self-host.
+- Directories: the hosted MCP server is listed in the
+  [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=postfalcon)
+  as `co.postfalcon/postfalcon`, and on [Glama](https://glama.ai/mcp/servers/postfalcon/postfalcon),
+  where you can browse its tools, see its quality score and try it in the browser with
+  [MCP Inspector](https://glama.ai/mcp/inspector).
+
+  [![postfalcon/postfalcon MCP server](https://glama.ai/mcp/servers/postfalcon/postfalcon/badges/card.svg)](https://glama.ai/mcp/servers/postfalcon/postfalcon)
 
 ---
 
