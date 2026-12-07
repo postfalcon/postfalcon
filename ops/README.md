@@ -28,6 +28,11 @@ codes is best. Without `ops/.env` the script falls back to the app's own `.env`.
   3. Clients -> Create client -> Desktop app. Put its client id and secret in `ops/.env`.
   4. `node ops/gmail-batch.js auth` and follow the prompts.
 
+- `morning-batch.sh`: `sh ops/morning-batch.sh [YYYY-MM-DD]` takes the day's
+  `ops/batches/leads-<date>.json` (Sydney date by default), adds its `codes` in Stripe with
+  `partner-codes.js`, and puts its emails into Gmail Drafts with `gmail-batch.js draft`. Sending stays
+  a separate step (`gmail-batch.js send`), after reading the drafts.
+
 - `stargazers.js`: `node ops/stargazers.js` lists who starred or forked the repo with their public
   profile details (name, company, website, X, followers, bio), biggest following first, and writes a
   CSV to `ops/batches/`. No email addresses: GitHub's terms forbid using its data for unsolicited
