@@ -3,3 +3,8 @@
 your-domain.example {
 	reverse_proxy localhost:3000
 }
+
+# Optional: send www to the bare domain (needs a DNS A record for www pointing at this server).
+# www.your-domain.example {
+# 	redir https://your-domain.example{uri} permanent
+# }
