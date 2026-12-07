@@ -309,6 +309,22 @@ describe('editing posts', () => {
     expect(backToDraft.body.scheduled_for).toBeNull();
   });
 
+  it('turns a scheduled post back into a draft when only scheduled_for is cleared', async () => {
+    const client = await loginNewUser();
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
+    const post = await client.post('/api/v1/posts').send({
+      social_account_id: account.body.id,
+      content: 'hello',
+      scheduled_for: new Date(Date.now() + 60_000).toISOString(),
+    });
+    expect(post.body.status).toBe('scheduled');
+
+    const res = await client.patch(`/api/v1/posts/${post.body.id}`).send({ scheduled_for: null });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('draft');
+    expect(res.body.scheduled_for).toBeNull();
+  });
+
   it('rejects an update with no fields', async () => {
     const client = await loginNewUser();
     const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });

@@ -340,6 +340,9 @@ router.patch(
     if (content !== undefined) { fields.push(`content = $${i++}`); values.push(content); }
     if (scheduled_for !== undefined) { fields.push(`scheduled_for = $${i++}`); values.push(scheduled_for); }
     if (status !== undefined) { fields.push(`status = $${i++}`); values.push(status); }
+    // Clearing the time without naming a status unschedules: a 'scheduled' post with no time would
+    // otherwise stay 'scheduled' forever (the MCP update_post tool documents null as "revert to a draft").
+    else if (scheduled_for === null) fields.push(`status = CASE WHEN status IN ('scheduled', 'failed') THEN 'draft' ELSE status END`);
     if (repeat_interval !== undefined) { fields.push(`repeat_interval = $${i++}`); values.push(repeat_interval); }
     if (repeat_until !== undefined) { fields.push(`repeat_until = $${i++}`); values.push(repeat_until); }
     const optionUpdates = Object.assign(
