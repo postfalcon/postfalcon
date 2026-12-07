@@ -212,15 +212,15 @@ router.get(
 // The short address for the one-line installer (`curl -fsSL <BASE_URL>/install.sh | sh`): the
 // script itself lives in the repository; curl -L follows the redirect.
 router.get('/install.sh', (req, res) => {
+  res.set('X-Robots-Tag', 'noindex');
   res.redirect('https://raw.githubusercontent.com/postfalcon/postfalcon/main/install.sh');
 });
 
+// No Disallow for the in-app pages: Google has to be able to fetch them to see their
+// X-Robots-Tag: noindex (set by requirePageAuth). Blocking them here is what got /accounts
+// listed as "Indexed, though blocked by robots.txt".
 router.get('/robots.txt', (req, res) => {
-  res.type('text/plain').send(
-    ['User-agent: *', 'Disallow: /dashboard', 'Disallow: /analytics', 'Disallow: /accounts', 'Disallow: /settings', 'Disallow: /admin', '', `Sitemap: ${process.env.BASE_URL}/sitemap.xml`, ''].join(
-      '\n'
-    )
-  );
+  res.type('text/plain').send(['User-agent: *', 'Allow: /', '', `Sitemap: ${process.env.BASE_URL}/sitemap.xml`, ''].join('\n'));
 });
 
 export default router;

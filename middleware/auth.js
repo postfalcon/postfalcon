@@ -61,7 +61,11 @@ export async function requireAuth(req, res, next) {
   res.status(401).json({ error: 'not authenticated' });
 }
 
+// In-app pages are never search results. The noindex rides on the response (including the
+// logged-out redirect) rather than robots.txt: a robots.txt Disallow stops Google reading the
+// page, so it can't see the noindex and lists the bare URL anyway (it did, for /accounts).
 export function requirePageAuth(req, res, next) {
+  res.set('X-Robots-Tag', 'noindex');
   if (!req.isAuthenticated()) {
     return res.redirect('/login');
   }

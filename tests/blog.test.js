@@ -371,4 +371,13 @@ describe('sitemap and robots', () => {
       expect(res.text, page).toContain('<meta name="robots" content="noindex">');
     }
   });
+
+  it('marks in-app pages noindex by header instead of blocking them in robots.txt', async () => {
+    for (const page of ['/dashboard', '/accounts', '/analytics', '/settings']) {
+      const res = await request(app).get(page);
+      expect(res.headers['x-robots-tag'], page).toBe('noindex');
+    }
+    const robots = await request(app).get('/robots.txt');
+    expect(robots.text).not.toContain('Disallow: /accounts');
+  });
 });
