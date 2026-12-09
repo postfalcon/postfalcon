@@ -2641,11 +2641,17 @@ body.dark-canvas .auth-split .auth-card {
 }
 
 .home-hero h1 {
-  margin: 0 0 calc(var(--space-5) * 1.2);
+  /* Wider than .home-hero-inner (up to 1040px) so each sentence of the headline fits on one line. */
+  margin: 0 calc(50% - min(50vw - 1rem, 520px)) calc(var(--space-5) * 1.2);
   font-size: var(--home-fs-display);
   line-height: 1.03;
   letter-spacing: -0.04em;
   font-weight: 800;
+}
+
+.home-line {
+  display: block;
+  white-space: nowrap;
 }
 
 .home-mark {
@@ -5027,8 +5033,11 @@ body.dark-canvas .auth-split .auth-card {
     padding: calc(var(--space-5) * 3.5) var(--space-4);
   }
 
-  .home-mark {
+  .home-mark,
+  .home-line {
+    display: block;
     white-space: normal;
+    text-wrap: balance;
   }
 
   .home-mark-line {
