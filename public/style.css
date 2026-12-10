@@ -4805,6 +4805,31 @@ body.dark-canvas .auth-split .auth-card {
   margin: var(--space-4) 0;
 }
 
+/* Markdown tables: block + overflow so a wide comparison scrolls sideways on a phone
+   instead of widening the page. */
+.blog-prose table {
+  display: block;
+  overflow-x: auto;
+  width: 100%;
+  margin: 0 0 var(--space-4);
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.blog-prose th,
+.blog-prose td {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--home-ink-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.blog-prose th {
+  background: var(--home-ink-lift);
+  font-weight: 600;
+}
+
 .blog-prose hr {
   border: none;
   border-top: 1px solid var(--home-ink-border);
