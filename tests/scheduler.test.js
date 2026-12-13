@@ -1378,7 +1378,8 @@ describe('scheduler', () => {
 
       const { rows } = await pool.query('SELECT status, error_message FROM posts WHERE id = $1', [postId]);
       expect(rows[0].status).toBe('failed');
-      expect(rows[0].error_message).toMatch(/no longer offers/);
+      expect(rows[0].error_message).toMatch(/account is set to private/);
+      expect(rows[0].error_message).toMatch(/only allows Only me/);
       expect(captured.init).toBeUndefined();
       await fs.unlink(path.join(uploadDir, filename)).catch(() => {});
     });
