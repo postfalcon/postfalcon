@@ -2,11 +2,13 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
 import { pool } from '../db/pool.js';
+import { sendMail } from '../lib/mailer.js';
 
 // Stripe SDK is mocked — no network. vi.hoisted so the mock object exists before vi.mock runs.
 const { stripeMock } = vi.hoisted(() => ({
   stripeMock: {
-    customers: { create: vi.fn(async () => ({ id: 'cus_test_123' })) },
+    // retrieve: a customer with no saved card unless a test says otherwise.
+    customers: { create: vi.fn(async () => ({ id: 'cus_test_123' })), retrieve: vi.fn(async (id) => ({ id })) },
     checkout: { sessions: { create: vi.fn(async () => ({ url: 'https://checkout.stripe.test/s/abc' })) } },
     billingPortal: { sessions: { create: vi.fn(async () => ({ url: 'https://portal.stripe.test/s/xyz' })) } },
     // No lookup-keyed Prices by default, so checkout falls back to the STRIPE_PRICE_* ids below.
@@ -77,8 +79,13 @@ describe('POST /api/billing/checkout', () => {
     expect(call.customer).toBe('cus_test_123');
     expect(call.client_reference_id).toBe(String(userId));
     expect(call.line_items[0].price).toBe('price_pro_dummy');
-    // A never-subscribed account gets the 7-day trial.
-    expect(call.subscription_data).toEqual({ trial_period_days: 7 });
+    // A never-subscribed account gets the 7-day trial, with no card needed to start it: Stripe
+    // cancels the subscription at the trial's end if none was added.
+    expect(call.subscription_data).toEqual({
+      trial_period_days: 7,
+      trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
+    });
+    expect(call.payment_method_collection).toBe('if_required');
 
     const { rows } = await pool.query('SELECT stripe_customer_id FROM users WHERE id = $1', [userId]);
     expect(rows[0].stripe_customer_id).toBe('cus_test_123');
@@ -90,7 +97,10 @@ describe('POST /api/billing/checkout', () => {
     expect(res.status).toBe(200);
     const call = stripeMock.checkout.sessions.create.mock.calls.at(-1)[0];
     expect(call.line_items[0].price).toBe('price_team_yearly_dummy');
-    expect(call.subscription_data).toEqual({ trial_period_days: 7 });
+    expect(call.subscription_data).toEqual({
+      trial_period_days: 7,
+      trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
+    });
   });
 
   it('charges the Price that carries the plan lookup key, ahead of any .env id', async () => {
@@ -122,7 +132,10 @@ describe('POST /api/billing/checkout', () => {
     const res = await client.post('/api/billing/checkout').send({ plan: 'standard' });
     expect(res.status).toBe(200);
     expect(stripeMock.subscriptions.list).toHaveBeenLastCalledWith(expect.objectContaining({ customer: 'cus_abandoned' }));
-    expect(stripeMock.checkout.sessions.create.mock.calls.at(-1)[0].subscription_data).toEqual({ trial_period_days: 7 });
+    expect(stripeMock.checkout.sessions.create.mock.calls.at(-1)[0].subscription_data).toEqual({
+      trial_period_days: 7,
+      trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
+    });
   });
 
   it('gives a returning former subscriber no second trial', async () => {
@@ -132,7 +145,10 @@ describe('POST /api/billing/checkout', () => {
 
     const res = await client.post('/api/billing/checkout').send({ plan: 'pro' });
     expect(res.status).toBe(200);
-    expect(stripeMock.checkout.sessions.create.mock.calls.at(-1)[0].subscription_data).toBeUndefined();
+    const call = stripeMock.checkout.sessions.create.mock.calls.at(-1)[0];
+    expect(call.subscription_data).toBeUndefined();
+    // No trial, so the card is taken up front.
+    expect(call.payment_method_collection).toBe('always');
   });
 
   it('refuses a second subscription for someone already subscribed', async () => {
@@ -276,6 +292,22 @@ describe('plan limits', () => {
     await pool.query("UPDATE users SET plan_status = 'canceled' WHERE id = $1", [userId]);
     const lapsed = await client.get('/accounts');
     expect(lapsed.text).toContain('Your trial or subscription has ended');
+  });
+
+  it('asks for a card during a trial that has none, and stops once one is on file', async () => {
+    const { client, userId } = await loginNewUser();
+    await pool.query(
+      `UPDATE users SET plan_status = 'trialing', plan_card_on_file = false,
+              plan_renews_at = now() + interval '3 days' - interval '1 hour' WHERE id = $1`,
+      [userId]
+    );
+    const noCard = await client.get('/dashboard');
+    expect(noCard.text).toContain('Your free trial ends in 3 days. Add a card');
+    expect(noCard.text).toContain('data-billing-portal');
+    expect((await client.get('/api/billing/status')).body.cardOnFile).toBe(false);
+
+    await pool.query('UPDATE users SET plan_card_on_file = true WHERE id = $1', [userId]);
+    expect((await client.get('/dashboard')).text).not.toContain('trial-banner');
   });
 });
 
@@ -478,6 +510,58 @@ describe('POST /api/billing/webhook', () => {
     expect(rows[0].plan).toBe('pro'); // no free tier — plan sticks, status drives the lockout
     expect(rows[0].plan_status).toBe('canceled');
   });
+
+  const trialSub = (customer, extra = {}) => ({
+    customer,
+    status: 'trialing',
+    current_period_end: periodEnd,
+    items: { data: [{ price: { id: 'price_standard_dummy' } }] },
+    ...extra,
+  });
+
+  it('records a trial with no card, and picks up a card added later in the portal', async () => {
+    const { userId } = await loginNewUser();
+    await pool.query("UPDATE users SET stripe_customer_id = 'cus_nocard' WHERE id = $1", [userId]);
+    await request(app)
+      .post('/api/billing/webhook')
+      .send({ id: 'evt_nocard_1', type: 'customer.subscription.updated', data: { object: trialSub('cus_nocard') } });
+    let { rows } = await pool.query('SELECT plan_status, plan_card_on_file FROM users WHERE id = $1', [userId]);
+    expect(rows[0]).toEqual({ plan_status: 'trialing', plan_card_on_file: false });
+
+    // The portal saves the card on the customer; Stripe sends customer.updated.
+    stripeMock.subscriptions.list.mockResolvedValueOnce({ data: [{ id: 'sub_t', ...trialSub('cus_nocard') }] });
+    stripeMock.customers.retrieve.mockResolvedValueOnce({ id: 'cus_nocard', invoice_settings: { default_payment_method: 'pm_1' } });
+    const res = await request(app)
+      .post('/api/billing/webhook')
+      .send({ id: 'evt_nocard_2', type: 'customer.updated', data: { object: { id: 'cus_nocard' } } });
+    expect(res.status).toBe(200);
+    ({ rows } = await pool.query('SELECT plan_card_on_file FROM users WHERE id = $1', [userId]));
+    expect(rows[0].plan_card_on_file).toBe(true);
+  });
+
+  it('emails a reminder before a trial with no card ends, and not when there is a card', async () => {
+    const { userId } = await loginNewUser();
+    await pool.query("UPDATE users SET stripe_customer_id = 'cus_remind' WHERE id = $1", [userId]);
+    const { rows: [user] } = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
+    sendMail.mockClear();
+
+    await request(app)
+      .post('/api/billing/webhook')
+      .send({ id: 'evt_remind_1', type: 'customer.subscription.trial_will_end', data: { object: trialSub('cus_remind') } });
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: user.email, subject: 'Your Postfalcon trial ends soon' });
+    expect(sendMail.mock.calls[0][0].text).toContain('/settings');
+
+    sendMail.mockClear();
+    await request(app)
+      .post('/api/billing/webhook')
+      .send({
+        id: 'evt_remind_2',
+        type: 'customer.subscription.trial_will_end',
+        data: { object: trialSub('cus_remind', { default_payment_method: 'pm_2' }) },
+      });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
 });
 
 describe('pricing page for a returning visitor', () => {
@@ -527,12 +611,13 @@ describe('sign-up page wording', () => {
     const picked = await request(app).get('/signup?plan=team-yearly');
     expect(picked.text).toContain('Start your free trial');
     expect(picked.text).toContain('7 days free on Team');
-    expect(picked.text).toContain('Continue to payment');
+    expect(picked.text).toContain('no card needed');
+    expect(picked.text).toContain('Start free trial');
 
     const plain = await request(app).get('/signup');
     expect(plain.text).toContain('Create your free account');
     expect(plain.text).toContain('Create free account');
-    expect(plain.text).not.toContain("You'll add a card next");
+    expect(plain.text).not.toContain('no card needed');
 
     expect((await request(app).get('/signup?plan=bogus')).text).toContain('Create your free account');
   });

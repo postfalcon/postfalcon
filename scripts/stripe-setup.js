@@ -20,7 +20,14 @@ const { PLANS, PLAN_IDS, BILLING_INTERVALS, lookupKeyFor, getStripe } = await im
 // Imported after dotenv so the pool sees DATABASE_URL.
 const { pool } = await import('../db/pool.js');
 
-const WEBHOOK_EVENTS = ['checkout.session.completed', 'customer.subscription.updated', 'customer.subscription.deleted'];
+const WEBHOOK_EVENTS = [
+  'checkout.session.completed',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
+  // Trials start without a card: the reminder 3 days before the end, and a card added in the portal.
+  'customer.subscription.trial_will_end',
+  'customer.updated',
+];
 const STRIPE_INTERVAL = { monthly: 'month', yearly: 'year' };
 
 function amountCents(plan, interval) {
@@ -91,7 +98,10 @@ async function syncPortal(stripe, pricesByProduct) {
   const products = Object.entries(pricesByProduct).map(([product, prices]) => ({ product, prices }));
   const subscriptionUpdate = { enabled: true, default_allowed_updates: ['price'], products };
   if (data[0]) {
-    await stripe.billingPortal.configurations.update(data[0].id, { features: { subscription_update: subscriptionUpdate } });
+    await stripe.billingPortal.configurations.update(data[0].id, {
+      // payment_method_update: trials start without a card, and the portal is where one is added.
+      features: { subscription_update: subscriptionUpdate, payment_method_update: { enabled: true } },
+    });
     console.log('  portal plan switching now offers exactly the current prices');
   } else {
     console.log('  no default customer portal yet: set it up once under Settings > Billing > Customer portal, then re-run');

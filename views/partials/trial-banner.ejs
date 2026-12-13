@@ -1,4 +1,13 @@
-<% if (planBanner === 'start') { %>
+<% if (planBanner === 'add_card') { %>
+<%
+  const daysLeft = typeof trialDaysLeft === 'number' ? trialDaysLeft : null;
+  const endsIn = daysLeft === null ? 'soon' : daysLeft === 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`;
+%>
+<section class="verify-banner trial-banner">
+  <span>Your free trial ends <%= endsIn %>. Add a card to keep posting to Instagram, TikTok, YouTube and the rest after that. You won't be charged before the trial ends.</span>
+  <button type="button" class="banner-action" data-billing-portal>Add a card</button>
+</section>
+<% } else if (planBanner === 'start') { %>
 <section class="verify-banner trial-banner">
   <span>You're on the free plan: Mastodon, Bluesky and Telegram. Start a 7-day free trial to add Facebook, Instagram, YouTube, TikTok and more.</span>
   <a class="banner-action" href="/pricing">Choose a plan</a>

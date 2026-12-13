@@ -629,7 +629,7 @@ section {
   background: color-mix(in srgb, var(--status-posting-text) 15%, transparent);
 }
 
-/* The trial banner's call to action is a link to /pricing, styled like the banner's button. */
+/* The trial banner's call to action (a link to /pricing, or the "Add a card" button), styled like the banner's button. */
 .verify-banner .banner-action {
   color: var(--status-posting-text);
   border: 1px solid var(--status-posting-text);

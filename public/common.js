@@ -341,3 +341,18 @@ async function loadSidebarAccounts() {
 }
 
 loadSidebarAccounts();
+
+// The trial banner's "Add a card" (partials/trial-banner.ejs): opens Stripe's billing portal,
+// where a card is added. Same call as Settings' Manage billing button.
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-billing-portal]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    const { url } = await apiJson('/api/billing/portal', { method: 'POST' });
+    window.location.href = url;
+  } catch (err) {
+    showToast(err.message || 'Could not open billing.', 'error');
+    button.disabled = false;
+  }
+});

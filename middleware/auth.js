@@ -2,7 +2,8 @@ import { pool } from '../db/pool.js';
 import { hashToken } from '../lib/tokens.js';
 
 const USER_COLUMNS = `users.id, users.email, users.email_verified_at, users.created_at,
-            users.stripe_customer_id, users.plan, users.plan_status, users.plan_renews_at, users.plan_cancels_at`;
+            users.stripe_customer_id, users.plan, users.plan_status, users.plan_renews_at, users.plan_cancels_at,
+            users.plan_card_on_file`;
 
 // Two kinds of Bearer token, told apart by prefix: a pf_ API token the user generated in
 // Settings, or a pfo_ OAuth access token a connector (Claude.ai, ChatGPT…) got through

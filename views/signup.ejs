@@ -20,8 +20,8 @@
   let submitLabel = 'Create account';
   if (billingEnabled && pickedPlan) {
     heading = 'Start your free trial';
-    sub = `7 days free on ${pickedPlan.name}. You'll add a card next, and can cancel anytime.`;
-    submitLabel = 'Continue to payment';
+    sub = `7 days free on ${pickedPlan.name}, no card needed. Add one before the trial ends to keep your plan.`;
+    submitLabel = 'Start free trial';
   } else if (billingEnabled) {
     heading = 'Create your free account';
     sub = 'Free for Mastodon, Bluesky and Telegram, with no card. Try any paid plan free for 7 days whenever you like.';

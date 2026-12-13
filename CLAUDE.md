@@ -402,7 +402,11 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 - Trial/onboarding flow: every "Start free trial" CTA points to `/pricing`. A logged-out visitor picking a plan
   goes to `/signup?plan=<id>`; `signup.js` creates the account, auto-logs-in, and redirects to
   `/pricing?start=<id>`, where `pricing.js` immediately calls `POST /api/billing/checkout` and hands off to the
-  Stripe Checkout page (card always collected — `payment_method_collection: 'always'`). Plain `login.js` just
+  Stripe Checkout page. Since 14 Dec 2026 a first trial needs no card (`payment_method_collection: 'if_required'`,
+  `trial_settings.end_behavior.missing_payment_method: 'cancel'`): Stripe cancels it at the end if none was added, the
+  `trial_will_end` webhook emails a reminder, and `users.plan_card_on_file` (migration 034, kept by lib/billingSync.js,
+  refreshed on `customer.updated`) drives the in-app "Add a card" banner. A returning customer with no trial pays by card
+  up front. Run `npm run stripe:setup` after changing WEBHOOK_EVENTS so the endpoint gets the new events. Plain `login.js` just
   goes to `/dashboard` — plan selection is a signup-time step, not a gate on every login. `/pricing` only marks
   a plan as "current" (disabling its button) once the user has a Stripe customer, so a brand-new account on the
   `standard` default can still start any plan.

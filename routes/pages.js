@@ -10,12 +10,23 @@ import { onboardingStatus, adminSetupStatus } from '../lib/onboarding.js';
 
 const router = Router();
 
-// What the in-app pages' trial banner (partials/trial-banner.ejs) should say: null when the
-// account can publish, else whether it never finished Checkout ('incomplete', migration 023)
-// or had a trial/subscription that lapsed. Mirrors the 402 the API returns (planLimit.js).
+// What the in-app pages' trial banner (partials/trial-banner.ejs) should say: for an account
+// that can publish, 'add_card' while it's on a trial with no card (trials start without one and
+// are cancelled at the end if none is added: migration 034), else null; for one that can't,
+// whether it never finished Checkout ('incomplete', migration 023) or had a trial/subscription
+// that lapsed. The lockout side mirrors the 402 the API returns (planLimit.js).
 function planBanner(user) {
-  if (isEntitled(user)) return null;
+  if (isEntitled(user)) {
+    return user.plan_status === 'trialing' && user.plan_card_on_file === false ? 'add_card' : null;
+  }
   return user.plan_status === 'incomplete' ? 'start' : 'lapsed';
+}
+
+// Whole days left in a trial (plan_renews_at is the trial's end while trialing), for the
+// 'add_card' banner. null when unknown.
+function trialDaysLeft(user) {
+  if (!user?.plan_renews_at) return null;
+  return Math.max(0, Math.ceil((new Date(user.plan_renews_at) - Date.now()) / 86400000));
 }
 
 // The publicly crawlable pages, in the order they should be listed — used by /sitemap.xml.
@@ -27,6 +38,7 @@ function xmlEscape(value) {
 }
 
 router.use(async (req, res, next) => {
+  res.locals.trialDaysLeft = trialDaysLeft(req.user);
   try {
     await logPageVisit(req);
   } catch (err) {

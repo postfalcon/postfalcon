@@ -56,6 +56,8 @@ router.get(
       renewsAt: req.user.plan_renews_at,
       // Set when the subscription was cancelled but runs to the end of the paid period.
       cancelsAt: req.user.plan_cancels_at,
+      // false = on a trial with no card yet: it ends (is cancelled) rather than renews. null = not known.
+      cardOnFile: req.user.plan_card_on_file,
       billingConfigured: billingConfigured(),
       hasBillingAccount: Boolean(req.user.stripe_customer_id),
       capabilities: planFor(req.user.plan).capabilities,
@@ -100,7 +102,20 @@ router.post(
     const stripe = await getStripe();
     // The trial is for first-time subscribers, monthly or yearly alike (a yearly plan's first
     // charge is just as deferred).
-    const trial = trialOk ? { subscription_data: { trial_period_days: TRIAL_DAYS } } : {};
+    // No card needed to start it: Checkout asks only when something is due today, and Stripe
+    // cancels the subscription when the trial ends without one (the webhook then locks the plan,
+    // as for any cancellation). The trial_will_end webhook emails a reminder to add a card, and
+    // the in-app banner says the same (users.plan_card_on_file). A returning customer, with no
+    // trial, always pays by card up front.
+    const trial = trialOk
+      ? {
+          subscription_data: {
+            trial_period_days: TRIAL_DAYS,
+            trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
+          },
+          payment_method_collection: 'if_required',
+        }
+      : { payment_method_collection: 'always' };
     // A required "I agree to the Terms" tick on the payment page: evidence if a charge is ever
     // disputed. Stripe refuses it unless a Terms of Service URL is saved in the account's public
     // business details, which a sandbox can't hold, hence the opt-in (set it once live).
@@ -121,9 +136,6 @@ router.post(
       client_reference_id: String(req.user.id),
       line_items: [{ price: priceId, quantity: 1 }],
       allow_promotion_codes: true,
-      // Always collect a card, even when the subscription starts in a trial, so the plan
-      // converts automatically when the trial ends.
-      payment_method_collection: 'always',
       ...trial,
       ...terms,
       success_url: `${process.env.BASE_URL}/settings?checkout=success`,

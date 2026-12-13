@@ -125,6 +125,12 @@ function billingStatusLine(s) {
   if (s.cancelsAt) return `Cancelled — you keep access until ${formatDate(s.cancelsAt)}, and won't be charged again.`;
   switch (s.planStatus) {
     case 'trialing':
+      // Trials start without a card and end (rather than renew) if none is added.
+      if (s.cardOnFile === false) {
+        return s.renewsAt
+          ? `Free trial until ${formatDate(s.renewsAt)}. Add a card in Manage billing to keep your plan after that.`
+          : 'Free trial. Add a card in Manage billing to keep your plan after it ends.';
+      }
       return s.renewsAt ? `Free trial — your first payment is on ${formatDate(s.renewsAt)}.` : 'Free trial.';
     case 'active':
       return s.renewsAt ? `Renews ${formatDate(s.renewsAt)}.` : '';
