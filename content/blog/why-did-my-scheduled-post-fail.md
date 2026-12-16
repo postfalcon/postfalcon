@@ -1,76 +1,77 @@
 ---
 title: "Why Did My Scheduled Post Fail?"
 slug: why-did-my-scheduled-post-fail
-description: "The real reasons a scheduled post ends up Failed instead of Posted — missing media, an incomplete account connection, an expired token, or the platform's own API rejecting it — and how to fix each one."
-date: 2026-09-22
+description: "The real reasons a scheduled post ends up Failed instead of Posted: missing media, a platform that doesn't take that kind of post, an expired login, or the platform refusing it. How to see the reason and fix each one."
+date: 2026-12-16
+author: nathan
 tags: ["Guides", "Troubleshooting"]
-draft: true
 ---
 
-A post landing in **Failed** instead of **Posted** almost always comes down to one of four
-things: the post itself was missing something a platform requires, the connected account isn't
-fully set up, the account's access token expired, or the platform's own API rejected the
-request. Here's how to tell which one you're looking at, and what to do about each.
+A post that ends up **Failed** instead of **Posted** almost always comes down to one of four
+things: the post is missing something the platform requires, the platform doesn't take that kind
+of post, the account's login has expired, or the platform itself said no. Postfalcon shows you
+which one it was. Here's where to look and what to do about each.
+
+## See why it failed
+
+When a post fails, a red banner at the top of the calendar names the account and gives the
+reason. Click the failed post on the calendar to see the full reason again. Most of the time it
+tells you exactly what to fix: "Instagram requires an image or video attached to the post",
+"Pinterest pins need an image attached", and so on.
+
+If you use the [API](/api-docs), an MCP client like Claude, or n8n, the same reason is in the
+post's `error_message` field.
 
 ## Missing media the platform requires
 
-A few platforms won't accept a post that's missing (or has the wrong kind of) attachment:
+Some platforms won't take a post without the right attachment:
 
-- **Instagram** — every post needs an image or video attached. There's no text-only post.
-- **Pinterest** — every Pin needs an image. Video Pins aren't supported yet.
-- **TikTok** — every post needs a video attached.
-- **Bluesky** — supports images, not video, so a video attached to a Bluesky post fails.
+- **Instagram** needs a photo or video on every post. There's no text-only Instagram post.
+- **Pinterest** needs an image. Video Pins aren't supported yet.
+- **YouTube** and **TikTok** need a video.
 
-If a cross-posted post went to several channels and only one of them failed, this is the first
-thing to check — the content that's fine for five platforms can still be missing something one
-of them specifically requires.
+When one post goes to several channels and only one of them fails, this is the first thing to
+check. A text post that's fine for Bluesky and LinkedIn will still fail on Instagram.
 
-## The account isn't fully connected
+## A kind of post the platform doesn't take (yet)
 
-A handful of platforms need more than just an access token to publish — some extra piece of
-setup that happens at connect time:
+- **Bluesky** takes images but not video.
+- **LinkedIn** is text-only in Postfalcon for now: a post with an image or video attached fails.
+- **TikTok** won't post publicly from a private TikTok account. Make the account public in the
+  TikTok app, or choose a different privacy level for the post.
+- **Instagram** only accepts photos between 4:5 (portrait) and 1.91:1 (wide). Postfalcon fits
+  photos outside that range for you, so you shouldn't see this one, but a file it can't read
+  goes to Instagram as it is and may be refused.
 
-- **Mastodon** needs its instance domain on file.
-- **Pinterest** needs a board on file (picked automatically when you connect).
-- **Telegram** needs the bot to actually be an admin of the target channel/chat.
+## The account's login expired
 
-If one of these is missing — usually because the connection happened before that piece was
-set up, or something changed on the platform's side since — the fix is the same: disconnect
-and reconnect the account from the **Accounts** page.
+Every connected account works through a login the platform gave Postfalcon, and those don't last
+forever. Postfalcon renews them in the background where the platform allows it, but some expire
+anyway (LinkedIn after about 60 days), and any of them stops working if you remove Postfalcon's
+access in the platform's own settings or change your password there.
 
-## The account's token expired
+When that happens, Postfalcon marks the account **Needs reconnecting** on the Accounts page,
+shows a banner on the calendar, and emails you once. The fix is to reconnect: open **Accounts**
+and click **Reconnect** on that account. You don't need to delete anything first, and your
+scheduled posts stay as they are. More on this in
+[why accounts need reconnecting](/blog/why-does-my-account-keep-disconnecting).
 
-Platforms renew most access tokens in the background, but that renewal can still fail:
+## The platform said no
 
-- **Threads** self-refreshes its long-lived token automatically most of the time, but can still
-  fail if that refresh itself lapses.
-- **YouTube and TikTok** refresh their short-lived tokens automatically in the background on
-  every publish attempt — you'll only see a failure here if the refresh token itself was
-  revoked (e.g. you removed Postfalcon's access from your Google or TikTok account settings
-  directly), in which case reconnecting is the fix.
+The rest is the platform itself refusing: a rate limit, a duplicate post, a content rule, a
+temporary outage, or a restriction on your account that only the platform knows about. The
+reason Postfalcon shows is the platform's own message, so it's usually the best clue. If it was
+an outage, retrying later normally works.
 
-Either way, the fix for an expired token is always the same: go to **Accounts** and reconnect
-that channel. Posts you already had scheduled don't need to be rebuilt — once the account is
-reconnected, [retry the failed post](#retrying-a-failed-post) and it'll go out from there.
+## Retry a failed post
 
-## The platform's API rejected it
+Once you've fixed the cause (added the photo, reconnected the account, or waited out an outage),
+click the **↻** button on the failed post in the calendar. It goes back in the queue and is sent
+on the next run, usually within a minute. There's no need to write the post again.
 
-The remaining case is the platform itself saying no — a rate limit, a content policy match, a
-temporary outage on their end, or an account-level restriction Postfalcon has no visibility into.
-These show up as an HTTP error from that platform's own API, and the fix depends entirely on
-what the platform is actually objecting to.
+## Get told about failures automatically
 
-## Seeing the actual reason
-
-Right now, the specific reason a post failed is stored (`error_message` on the post) but isn't
-yet surfaced in the dashboard itself — the calendar just shows the **Failed** status. Until that
-lands in the UI, the exact error text is visible through the [REST API](/api-docs) or an MCP
-client's `list_posts` call, which is worth checking before assuming it's one of the common cases
-above.
-
-## Retrying a failed post
-
-Once whatever caused it is fixed — media swapped, account reconnected, or you're confident it
-was a transient API error — a failed post on the calendar has a retry button right on it. Retry
-puts it back in the queue for the very next scheduling run, no need to recreate the post from
-scratch.
+If you post from n8n or another automation, the **Postfalcon Trigger** node in n8n, or an
+outbound webhook, fires whenever a post fails. Send it to email or Slack and you'll know about an
+expired login before your followers notice the silence. Webhooks are on the Team and Pro plans
+and on any self-hosted Postfalcon.

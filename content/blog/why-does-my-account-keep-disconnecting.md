@@ -1,51 +1,65 @@
 ---
 title: "Why Does My Account Keep Disconnecting? How to Reconnect"
 slug: why-does-my-account-keep-disconnecting
-description: "Why a connected social account eventually needs to be reconnected — LinkedIn's 60-day token expiry, Threads' self-refresh, and when YouTube/TikTok's automatic refresh still fails — and the actual fix, which is always the same."
-date: 2026-09-22
+description: "Why a connected social account sometimes needs reconnecting (LinkedIn's 60-day logins, access removed on the platform's side, a changed password) and how to fix it in two clicks without losing your scheduled posts."
+date: 2026-12-16
+author: nathan
 tags: ["Guides", "Troubleshooting"]
-draft: true
 ---
 
-Every social platform hands Postfalcon an access token when you connect an account, and every one
-of those tokens is good for a while, not forever. Which platform you're on determines whether
-that expiry happens silently in the background or eventually needs you to reconnect by hand.
+When you connect a social account, the platform gives Postfalcon a login (an access token) to
+post with. None of those logins last forever. How long they last, and whether they can be renewed
+automatically, depends on the platform, not on Postfalcon. Here's what to expect for each, and
+how to fix it when one runs out.
 
-## The platforms that refresh themselves
+## How you'll know
 
-**YouTube and TikTok** issue a short-lived access token alongside a longer-lived refresh token.
-Postfalcon uses that refresh token to get a new access token automatically on every publish
-attempt — you should never notice this happening. The one case where it surfaces as a failure
-is if the refresh token itself stops working, which almost always means access was revoked from
-the platform's side (for example, removing Postfalcon from the list of connected apps in your
-Google or TikTok account settings, not anything that happened in Postfalcon). If that happens,
-reconnecting the account issues a fresh token pair and clears it.
+When an account's login stops working, Postfalcon:
 
-**Threads** works similarly but without a separate refresh token — it self-refreshes its own
-long-lived token on a schedule. This is more resilient than a token with a hard expiry, but it's
-not unconditional: if that refresh lapses for long enough, the account needs a manual reconnect
-the same as any other.
+- marks it **Needs reconnecting** on the **Accounts** page,
+- shows a banner on the calendar, and a dot next to Accounts in the sidebar,
+- emails you once, so you hear about it even if you're not logged in.
 
-## The platform that just expires
+For accounts whose login has a known end date, the Accounts page also warns you ahead of time
+with **Expires in N days**, so you can reconnect before anything fails.
 
-**LinkedIn** is the odd one out: for standard apps, LinkedIn doesn't issue a refresh token at
-all. The access token is good for about 60 days, and when it runs out, it runs out — there's no
-silent renewal happening anywhere. A LinkedIn account that's been connected for a couple of
-months eventually needing a reconnect isn't a bug or a sign something's wrong with your account;
-it's just how LinkedIn's standard API access works. The failed post that results is a normal
-error, not a red flag.
+## Fix it: reconnect
 
-## Reconnecting an account
+Open **Accounts** and click **Reconnect** next to the account. Log in to the platform again and
+approve. That's it:
 
-Whichever platform it is, the fix is identical: open **Accounts**, find the channel, and go
-through the connect flow again. It picks up a fresh token immediately — you don't need to delete
-the old connection first, and any posts that were scheduled against that account don't need to
-be rebuilt. If a post already failed because of an expired token, [retry it](/blog/why-did-my-scheduled-post-fail#retrying-a-failed-post)
-once the account is reconnected and it'll go out from there.
+- you don't need to delete the account first,
+- your scheduled posts stay scheduled and go out as normal,
+- posts that already failed can be retried with the **↻** button on the calendar.
 
-## Why this isn't a Postfalcon-specific quirk
+## The platforms that renew themselves
 
-This is true of every third-party scheduler, not something particular to how Postfalcon is built —
-it's a direct consequence of how each platform's own OAuth implementation works. A tool that
-claims a connection "never expires" is either only supporting platforms that happen to
-self-refresh, or it's quietly failing the same way and just not telling you why.
+**YouTube** and **TikTok** give Postfalcon a short login plus a way to renew it, and Postfalcon
+renews it every time it posts. **Threads** works similarly, renewing its own login in the
+background well before it runs out. **Bluesky** uses an app password and logs in fresh every
+time. **Mastodon** and **Telegram** logins don't expire.
+
+On these platforms you should only need to reconnect if access was removed from the platform's
+side: you removed Postfalcon from the connected apps in your Google, TikTok or Threads settings,
+changed your password, or the platform reset your sessions.
+
+## The ones that just expire
+
+**LinkedIn** doesn't give standard apps a way to renew a login. It lasts about 60 days, then you
+reconnect. That's how LinkedIn works for every scheduler that isn't a LinkedIn partner, not a
+sign that something's wrong with your account.
+
+**Facebook** and **Instagram** logins last a long time, but Meta ends them when you change your
+Facebook password, log out of all sessions, remove Postfalcon under **Settings → Business
+integrations**, or lose admin access to the Page. Reconnecting through the Facebook button brings
+both back.
+
+## Still disconnecting?
+
+If an account keeps needing reconnecting soon after you fix it, check the platform's own
+settings for Postfalcon in the list of connected apps, and make sure you approved every
+permission it asked for while connecting. Skipping one (for example, unticking a Page or an
+Instagram account on Facebook's screen) can leave a connection that works for a while and then
+fails on the next post. If that doesn't sort it out, email
+[admin@postfalcon.co](mailto:admin@postfalcon.co) with the account name and we'll look at what the platform
+is saying.
