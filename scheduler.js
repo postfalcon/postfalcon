@@ -156,7 +156,7 @@ export async function processDuePosts() {
       await clearNeedsReconnect(post.social_account_id).catch((err) =>
         logger.error({ err, socialAccountId: post.social_account_id }, 'failed to clear reconnect flag')
       );
-      await pool.query(`UPDATE posts SET status = 'posted', posted_at = now(), platform_post_id = $2 WHERE id = $1`, [
+      await pool.query(`UPDATE posts SET status = 'posted', posted_at = now(), platform_post_id = $2, error_message = NULL WHERE id = $1`, [
         post.id,
         platformPostId,
       ]);

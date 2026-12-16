@@ -132,6 +132,24 @@ describe('scheduler', () => {
     expect(rows[0].error_message).toMatch(/422/);
   });
 
+  it("clears a retried post's old error once it publishes", async () => {
+    const userId = await createUser('scheduler-retry@example.com');
+    const accountId = await createMastodonAccount(userId);
+    const postId = await createScheduledPost(userId, accountId);
+    await pool.query("UPDATE posts SET error_message = 'earlier failure' WHERE id = $1", [postId]);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ id: 'status-retried' }))
+    );
+
+    await processDuePosts();
+
+    const { rows } = await pool.query('SELECT status, error_message FROM posts WHERE id = $1', [postId]);
+    expect(rows[0].status).toBe('posted');
+    expect(rows[0].error_message).toBeNull();
+  });
+
   it('fails clearly when a mastodon account is missing instance metadata', async () => {
     const userId = await createUser('scheduler3@example.com');
     const accountId = await createMastodonAccount(userId, {});
